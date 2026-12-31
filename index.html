@@ -136,7 +136,7 @@
       <!-- App Name -->
       <h1 class="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 mb-9">PlanMoney</h1>
 
-      <!-- Error Notice (Hidden by default) -->
+      <!-- Error Notice -->
       <div id="login-error" class="hidden w-full mb-4 px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs text-center"></div>
 
       <!-- Single Google Sign-In Button -->
@@ -171,7 +171,7 @@
             <button onclick="changeMonth(-1)" aria-label="เดือนก่อน" class="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
             </button>
-            <button onclick="jumpToCurrentMonth()" id="month-label" class="px-1.5 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300 tabular-nums whitespace-nowrap">ธ.ค. 2569</button>
+            <button onclick="jumpToCurrentMonth()" id="month-label" class="px-1.5 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300 tabular-nums whitespace-nowrap">ม.ค. 2570</button>
             <button onclick="changeMonth(1)" aria-label="เดือนถัดไป" class="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-500 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
             </button>
@@ -196,7 +196,7 @@
     </main>
 
     <!-- Floating Action Button (+) -->
-    <button id="fab-btn" onclick="openQuickAdd()" aria-label="บันทึกรายการ" class="no-print fixed right-5 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:right-[max(1.5rem,calc(50%-21rem))] w-13 h-13 w-[52px] h-[52px] rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white flex items-center justify-center shadow-sm active:scale-95 transition z-30">
+    <button id="fab-btn" onclick="openQuickAdd()" aria-label="บันทึกรายการ" class="no-print fixed right-5 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:right-[max(1.5rem,calc(50%-21rem))] w-[52px] h-[52px] rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white flex items-center justify-center shadow-sm active:scale-95 transition z-30">
       <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
     </button>
 
@@ -251,7 +251,7 @@
       db: null,
       user: null,
       unsub: null,
-      appId: typeof __app_id !== 'undefined' ? __app_id : 'planmoney-app',
+      appId: 'planmoney-app',
 
       init() {
         try {
@@ -320,7 +320,6 @@
           if (snap.exists() && snap.data()?.payload) {
             window.applyRemoteState(JSON.parse(snap.data().payload));
           } else {
-            // Prompt guest migration if local data has transactions
             const guestRaw = localStorage.getItem('planmoney_guest_v1');
             let base = window.createDefaultState();
             if (guestRaw) {
@@ -397,14 +396,14 @@
     function daysInMonth(y, m) { return new Date(y, m+1, 0).getDate(); }
     function monthKey(y, m) { return `${y}-${String(m+1).padStart(2,'0')}`; }
 
-    // Clean initial state (NO fake transactions)
     window.createDefaultState = function() {
       return {
         settings: {
-          theme: 'emerald', // emerald | blue | mono | violet | rose
-          darkMode: 'system', // light | dark | system
-          yearFormat: 'BE', // BE | CE
+          theme: 'emerald',
+          darkMode: 'system',
+          yearFormat: 'BE',
           autoPostRecurring: true,
+          hideBalance: false,
         },
         categories: [
           { id: 'c_inc_parent', name: 'รายรับประจำ', type: 'income', color: '#10B981' },
@@ -424,7 +423,7 @@
             name: 'จ่ายเงินประกัน',
             targetAmount: 11111,
             savedAmount: 0,
-            dueDate: '2027-06-01',
+            dueDate: '2027-07-01',
           }
         ],
         goalContributions: [],
@@ -457,8 +456,8 @@
     let sim = { income: 5000, expense: 3000, extraSave: 0, months: 12 };
     let charts = {};
 
-    // Formatters (clean integer display, trailing zeros trimmed)
-    function fmtMoney(n) {
+    function fmtMoney(n, allowHide = false) {
+      if (allowHide && window.appState.settings.hideBalance) return '•••• ฿';
       const num = Number(n) || 0;
       const isInt = Math.abs(num - Math.round(num)) < 0.005;
       return `${num.toLocaleString('en-US', { minimumFractionDigits: isInt ? 0 : 2, maximumFractionDigits: isInt ? 0 : 2 })} ฿`;
@@ -478,6 +477,11 @@
       const dark = s.darkMode === 'dark' || (s.darkMode === 'system' && prefersDark);
       document.documentElement.classList.toggle('dark', dark);
       document.getElementById('meta-theme-color').content = dark ? '#0E0F12' : '#F8F9FA';
+    }
+
+    function toggleHideBalance() {
+      window.appState.settings.hideBalance = !window.appState.settings.hideBalance;
+      saveState();
     }
 
     function toast(msg, isErr = false) {
@@ -642,7 +646,7 @@
     }
 
     // =========================================================================
-    // Calculations
+    // Calculations (Including Total Balance & Available Free Money)
     // =========================================================================
     function getMonthTx(y, m) {
       const p = `${y}-${String(m+1).padStart(2,'0')}-`;
@@ -660,6 +664,16 @@
       });
       const net = income - expense;
       return { income, expense, net, rate: income > 0 ? (net / income) * 100 : 0, byCat, txs };
+    }
+
+    function getWalletStats() {
+      const totalAllTime = window.appState.transactions.reduce((sum, t) => {
+        const a = Number(t.amount) || 0;
+        return sum + (t.type === 'income' ? a : -a);
+      }, 0);
+      const reservedInGoals = window.appState.goals.reduce((sum, g) => sum + (Number(g.savedAmount) || 0), 0);
+      const availableToSpend = totalAllTime - reservedInGoals;
+      return { totalAllTime, reservedInGoals, availableToSpend };
     }
 
     function goalStats(g) {
@@ -730,29 +744,47 @@
     function destroyChart(k) { if (charts[k]) { charts[k].destroy(); delete charts[k]; } }
 
     // =========================================================================
-    // TAB 1: DASHBOARD (Ultra-Clean)
+    // TAB 1: DASHBOARD (Real Money Breakdown + Eye Toggle)
     // =========================================================================
     function renderDashboard() {
       const s = getSummary(viewYear, viewMonth);
+      const w = getWalletStats();
       const sd = safeDaily(viewYear, viewMonth);
       const mainGoal = window.appState.goals[0];
       const recent = [...s.txs].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0, 5);
+      const hidden = window.appState.settings.hideBalance;
 
       document.getElementById('tab-dashboard').innerHTML = `
-        <!-- Net Balance Card -->
+        <!-- Real Balance Card -->
         <div class="card-hairline rounded-2xl p-5 space-y-4">
-          <div>
-            <div class="text-xs text-zinc-500 dark:text-zinc-400">ยอดคงเหลือสุทธิ</div>
-            <div class="text-3xl font-semibold tracking-tight tabular-nums mt-1 ${s.net < 0 ? 'text-rose-500' : ''}">${fmtMoney(s.net)}</div>
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                <span>เงินที่ใช้ได้จริง (พร้อมใช้)</span>
+                <button onclick="toggleHideBalance()" aria-label="ซ่อนหรือแสดงยอดเงิน" class="p-0.5 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition">
+                  ${hidden
+                    ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>`
+                    : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`
+                  }
+                </button>
+              </div>
+              <div class="text-3xl font-semibold tracking-tight tabular-nums mt-1 ${w.availableToSpend < 0 ? 'text-rose-500' : ''}">${fmtMoney(w.availableToSpend, true)}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-zinc-400">เงินรวมทั้งหมด</div>
+              <div class="text-xs font-semibold tabular-nums mt-0.5 text-zinc-700 dark:text-zinc-300">${fmtMoney(w.totalAllTime, true)}</div>
+              <div class="text-[10px] text-zinc-400 tabular-nums mt-0.5">กันเป้า ${fmtMoney(w.reservedInGoals, true)}</div>
+            </div>
           </div>
+
           <div class="grid grid-cols-2 gap-4 pt-3.5 border-t border-[var(--line)]">
             <div>
               <div class="text-xs text-zinc-500 dark:text-zinc-400">รายรับเดือนนี้</div>
-              <div class="text-base font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">+${fmtMoney(s.income)}</div>
+              <div class="text-base font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">+${fmtMoney(s.income, true)}</div>
             </div>
             <div>
               <div class="text-xs text-zinc-500 dark:text-zinc-400">รายจ่ายเดือนนี้</div>
-              <div class="text-base font-semibold tabular-nums text-rose-500 mt-0.5">-${fmtMoney(s.expense)}</div>
+              <div class="text-base font-semibold tabular-nums text-rose-500 mt-0.5">-${fmtMoney(s.expense, true)}</div>
             </div>
           </div>
         </div>
@@ -766,7 +798,7 @@
                 <div class="min-w-0">
                   <div class="text-sm font-semibold truncate">${esc(mainGoal.name)}</div>
                   <div class="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
-                    ${fmtMoney(g.saved)} / ${fmtMoney(g.target)} • เหลือ ${g.daysLeft} วัน
+                    ${fmtMoney(g.saved, true)} / ${fmtMoney(g.target)} • เหลือ ${g.daysLeft} วัน
                   </div>
                 </div>
                 <button onclick="openDeposit('${mainGoal.id}')" class="shrink-0 h-8 px-3 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-text)] text-xs font-medium active:scale-95 transition">หยอดเงิน</button>
@@ -782,13 +814,13 @@
           `;
         })() : ''}
 
-        <!-- Safe Daily Budget (Single Line) -->
+        <!-- Safe Daily Budget -->
         <div class="card-hairline rounded-2xl px-4 py-3 flex items-center justify-between text-xs">
           <span class="text-zinc-500 dark:text-zinc-400">งบรายวันที่ใช้ได้โดยประมาณ</span>
           <span class="font-semibold tabular-nums">${fmtMoney(Math.floor(sd))} / วัน</span>
         </div>
 
-        <!-- Recent 5 Transactions (Clean Hairline List) -->
+        <!-- Recent 5 Transactions -->
         <div class="card-hairline rounded-2xl overflow-hidden">
           <div class="px-4 py-3 border-b border-[var(--line)] flex items-center justify-between">
             <span class="text-sm font-semibold">รายการล่าสุด</span>
@@ -813,7 +845,7 @@
               <div class="text-[11px] text-zinc-400 tabular-nums">${esc(cat.name)} • ${fmtDate(t.date)}</div>
             </div>
           </div>
-          <div class="text-sm font-semibold tabular-nums shrink-0 ${isInc ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-900 dark:text-zinc-100'}">${isInc ? '+' : '-'}${fmtMoney(t.amount)}</div>
+          <div class="text-sm font-semibold tabular-nums shrink-0 ${isInc ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-900 dark:text-zinc-100'}">${isInc ? '+' : '-'}${fmtMoney(t.amount, true)}</div>
         </button>
       `;
     }
@@ -834,7 +866,6 @@
       const dates = Object.keys(grouped).sort((a,b)=>b.localeCompare(a));
 
       document.getElementById('tab-transactions').innerHTML = `
-        <!-- Compact Filter Bar -->
         <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
           <input type="text" value="${esc(txFilter.q)}" oninput="txFilter.q=this.value;renderTransactions()" placeholder="ค้นหา" class="w-32 sm:w-44 h-9 px-3 rounded-xl card-hairline text-xs focus:outline-none shrink-0" />
           <select onchange="txFilter.type=this.value;renderTransactions()" class="h-9 px-2.5 rounded-xl card-hairline text-xs shrink-0 focus:outline-none">
@@ -848,7 +879,6 @@
           </select>
         </div>
 
-        <!-- Grouped by Date -->
         ${dates.length ? dates.map(d => {
           const items = grouped[d];
           const net = items.reduce((s,t)=>s+(t.type==='income'?Number(t.amount):-Number(t.amount)),0);
@@ -856,7 +886,7 @@
             <div class="card-hairline rounded-2xl overflow-hidden">
               <div class="px-4 py-2 border-b border-[var(--line)] flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
                 <span class="font-medium">${fmtDate(d)}</span>
-                <span class="tabular-nums font-medium ${net>=0?'text-emerald-600':'text-rose-500'}">${net>=0?'+':''}${fmtMoney(net)}</span>
+                <span class="tabular-nums font-medium ${net>=0?'text-emerald-600':'text-rose-500'}">${net>=0?'+':''}${fmtMoney(net, true)}</span>
               </div>
               <div class="divide-y divide-[var(--line)]">${items.map(txItemHtml).join('')}</div>
             </div>
@@ -889,7 +919,7 @@
                 </div>
                 <div>
                   <div class="flex justify-between text-xs tabular-nums mb-1.5">
-                    <span>${fmtMoney(m.saved)} / ${fmtMoney(m.target)}</span>
+                    <span>${fmtMoney(m.saved, true)} / ${fmtMoney(m.target)}</span>
                     <span class="font-medium text-[var(--accent-text)]">${m.pct.toFixed(0)}%</span>
                   </div>
                   <div class="w-full h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
@@ -908,7 +938,6 @@
           }).join('')}
         </div>
 
-        <!-- Clean What-If Simulator -->
         <div class="card-hairline rounded-2xl p-4 space-y-4 mt-2">
           <div class="flex items-center justify-between">
             <span class="text-sm font-semibold">จำลองเงินอนาคต</span>
@@ -1000,23 +1029,21 @@
           </div>
         </div>
 
-        <!-- 3 Minimal Summary Stats -->
         <div class="grid grid-cols-3 gap-2.5">
           <div class="card-hairline rounded-2xl p-3.5">
             <div class="text-[11px] text-zinc-500">รายรับ</div>
-            <div class="text-sm sm:text-base font-semibold tabular-nums text-emerald-600 mt-1">${fmtMoney(s.income)}</div>
+            <div class="text-sm sm:text-base font-semibold tabular-nums text-emerald-600 mt-1">${fmtMoney(s.income, true)}</div>
           </div>
           <div class="card-hairline rounded-2xl p-3.5">
             <div class="text-[11px] text-zinc-500">รายจ่าย</div>
-            <div class="text-sm sm:text-base font-semibold tabular-nums text-rose-500 mt-1">${fmtMoney(s.expense)}</div>
+            <div class="text-sm sm:text-base font-semibold tabular-nums text-rose-500 mt-1">${fmtMoney(s.expense, true)}</div>
           </div>
           <div class="card-hairline rounded-2xl p-3.5">
             <div class="text-[11px] text-zinc-500">คงเหลือ (${s.rate.toFixed(0)}%)</div>
-            <div class="text-sm sm:text-base font-semibold tabular-nums mt-1">${fmtMoney(s.net)}</div>
+            <div class="text-sm sm:text-base font-semibold tabular-nums mt-1">${fmtMoney(s.net, true)}</div>
           </div>
         </div>
 
-        <!-- Charts -->
         <div class="card-hairline rounded-2xl p-4 space-y-2">
           <div class="text-sm font-semibold">รายรับ - รายจ่าย ปี ${fmtYear(viewYear)}</div>
           <div class="h-48 relative"><canvas id="rep-bar"></canvas></div>
@@ -1075,7 +1102,7 @@
     }
 
     // =========================================================================
-    // TAB 5: SETTINGS (iOS Grouped Inset Style)
+    // TAB 5: SETTINGS
     // =========================================================================
     function renderSettings() {
       const s = window.appState.settings;
@@ -1088,7 +1115,6 @@
       ];
 
       document.getElementById('tab-settings').innerHTML = `
-        <!-- Account Group -->
         <div class="space-y-1.5">
           <div class="px-1 text-xs font-medium text-zinc-500">บัญชี</div>
           <div class="card-hairline rounded-2xl p-4 flex items-center justify-between gap-3">
@@ -1100,7 +1126,6 @@
           </div>
         </div>
 
-        <!-- Recurring Rules Group -->
         <div class="space-y-1.5">
           <div class="px-1 flex items-center justify-between">
             <span class="text-xs font-medium text-zinc-500">รายการประจำรายเดือน</span>
@@ -1123,7 +1148,6 @@
           </div>
         </div>
 
-        <!-- Categories Group -->
         <div class="space-y-1.5">
           <div class="px-1 flex items-center justify-between">
             <span class="text-xs font-medium text-zinc-500">หมวดหมู่</span>
@@ -1140,7 +1164,6 @@
           </div>
         </div>
 
-        <!-- Appearance Group -->
         <div class="space-y-1.5">
           <div class="px-1 text-xs font-medium text-zinc-500">การแสดงผล</div>
           <div class="card-hairline rounded-2xl divide-y divide-[var(--line)]">
@@ -1168,7 +1191,6 @@
           </div>
         </div>
 
-        <!-- Data Group -->
         <div class="space-y-1.5">
           <div class="px-1 text-xs font-medium text-zinc-500">ข้อมูล</div>
           <div class="card-hairline rounded-2xl divide-y divide-[var(--line)] text-sm">
@@ -1273,7 +1295,7 @@
     }
 
     function openGoalModal(editId = null) {
-      const g = editId ? window.appState.goals.find(x => x.id === editId) : { name: '', targetAmount: '', savedAmount: 0, dueDate: '2027-06-01' };
+      const g = editId ? window.appState.goals.find(x => x.id === editId) : { name: '', targetAmount: '', savedAmount: 0, dueDate: '2027-07-01' };
       openSheet(`
         <h3 class="text-sm font-semibold mb-4">${editId?'แก้ไขเป้าหมาย':'เพิ่มเป้าหมาย'}</h3>
         <form onsubmit="saveGoal(event,'${editId||''}')" class="space-y-3 text-sm">
@@ -1341,7 +1363,6 @@
     }
     function deleteCat(id) { window.appState.categories = window.appState.categories.filter(c=>c.id!==id); saveState(); }
 
-    // Data Utilities
     function loadDemo() {
       clearDemo(true);
       const y = viewYear, m = String(viewMonth+1).padStart(2,'0');
@@ -1394,9 +1415,6 @@
     document.addEventListener('DOMContentLoaded', () => {
       document.querySelectorAll('.nav-tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
       applyTheme();
-      if (!window.__fb?.available) {
-        // Stay on ultra-clean login screen; user can click guest mode
-      }
     });
   </script>
 </body>
